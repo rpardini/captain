@@ -3,8 +3,8 @@ set -euo pipefail
 
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source-path=SCRIPTDIR
-# shellcheck source=../captain/flavors/common_debian/mkosi.extra/usr/local/bin/tink-agent-setup
-source "$repo_dir/captain/flavors/common_debian/mkosi.extra/usr/local/bin/tink-agent-setup"
+# shellcheck source=../captain/traits/role/tink/mkosi.extra/usr/local/bin/tink-agent-setup
+source "$repo_dir/captain/traits/role/tink/mkosi.extra/usr/local/bin/tink-agent-setup"
 
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
