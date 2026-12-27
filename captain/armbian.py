@@ -14,6 +14,8 @@ import logging
 import urllib.error
 import urllib.request
 
+from captain import net
+
 log = logging.getLogger(__name__)
 
 # The `armbian` dist (where the linux-image kernel packages live). A single
@@ -23,14 +25,22 @@ ARMBIAN_NEXT_RELEASE_URL = "https://apt-test.next.armbian.com/dists/armbian/Rele
 _FETCH_TIMEOUT = 30  # seconds
 
 
-def fetch_release_etag(url: str = ARMBIAN_NEXT_RELEASE_URL, timeout: float = _FETCH_TIMEOUT) -> str:
+def fetch_release_etag(
+    url: str = ARMBIAN_NEXT_RELEASE_URL,
+    timeout: float = _FETCH_TIMEOUT,
+    attempts: int = net.ATTEMPTS,
+) -> str:
     """Return a short, stable cache-bust token from *url*'s ETag response header.
 
     Raises ``ValueError`` (or a network error) when there is no usable ETag.
     """
     req = urllib.request.Request(url, method="HEAD")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        etag = resp.headers.get("ETag", "")
+
+    def fetch() -> str:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.headers.get("ETag", "")
+
+    etag = net.retrying(f"Fetch of {url}", fetch, attempts)
 
     # Normalise weak-validator prefix and surrounding quotes, then hash to a
     # fixed-width token that is safe to embed in filenames / cache keys.

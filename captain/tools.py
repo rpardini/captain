@@ -11,12 +11,11 @@ import io
 import logging
 import stat
 import tarfile
-import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
-from captain import progress
+from captain import net
 from captain.config import Config
 from captain.util import ensure_dir, safe_extractall
 
@@ -79,13 +78,8 @@ TOOLS: list[ToolSpec] = [
 
 
 def _fetch(url: str, out: BinaryIO) -> None:
-    """Stream *url* into *out*, with a progress bar on a terminal."""
-    with urllib.request.urlopen(url, timeout=_TIMEOUT) as resp:
-        total = int(resp.headers.get("Content-Length", 0)) or None
-        with progress.transfer(f"    {url.rsplit('/', 1)[-1]}", total) as advance:
-            while chunk := resp.read(1 << 16):
-                out.write(chunk)
-                advance(len(chunk))
+    """Stream *url* into *out*, with retries and a progress bar on a terminal."""
+    net.download(url, out, description=f"    {url.rsplit('/', 1)[-1]}", timeout=_TIMEOUT)
 
 
 def _download_tarball(url: str, dest_dir: Path, members: list[str]) -> None:

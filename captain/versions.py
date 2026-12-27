@@ -18,12 +18,15 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
+from captain import net
 from captain.config import DEFAULT_KERNEL_VERSION
 
 log = logging.getLogger(__name__)
 
 TTL_SECONDS = 6 * 60 * 60
-_LOCAL_TIMEOUT = 5  # seconds; don't hold up local builds when offline
+# Don't hold up local builds when offline.
+_LOCAL_TIMEOUT = 5  # seconds
+_LOCAL_ATTEMPTS = 1
 _CI_TIMEOUT = 60  # seconds
 
 # Kept out of kernel.py, whose hash is part of the kernel's build-cache key.
@@ -41,7 +44,9 @@ def _version_tuple(version: str) -> tuple[int, ...]:
     return tuple(parts)
 
 
-def fetch_latest_branch_version(branch: str | None = None, timeout: float = _CI_TIMEOUT) -> str:
+def fetch_latest_branch_version(
+    branch: str | None = None, timeout: float = _CI_TIMEOUT, attempts: int = net.ATTEMPTS
+) -> str:
     """Return the newest kernel.org point release of *branch* (e.g. ``"6.18"``).
 
     Consults kernel.org's ``releases.json``, which lists the latest release of
@@ -52,9 +57,11 @@ def fetch_latest_branch_version(branch: str | None = None, timeout: float = _CI_
     if branch is None:
         branch = ".".join(DEFAULT_KERNEL_VERSION.split(".")[:2])
 
-    req = urllib.request.Request(RELEASES_JSON_URL)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode())
+    def fetch() -> bytes:
+        with urllib.request.urlopen(RELEASES_JSON_URL, timeout=timeout) as resp:
+            return resp.read()
+
+    data = json.loads(net.retrying(f"Fetch of {RELEASES_JSON_URL}", fetch, attempts).decode())
 
     prefix = f"{branch}."
     matches = [
@@ -132,7 +139,7 @@ def kernel_version(project_dir: Path) -> str:
     return resolve(
         project_dir,
         "kernel_version",
-        lambda: fetch_latest_branch_version(timeout=_LOCAL_TIMEOUT),
+        lambda: fetch_latest_branch_version(timeout=_LOCAL_TIMEOUT, attempts=_LOCAL_ATTEMPTS),
         DEFAULT_KERNEL_VERSION,
     )
 
@@ -143,6 +150,6 @@ def armbian_version(project_dir: Path) -> str:
     return resolve(
         project_dir,
         "armbian_version",
-        lambda: armbian.fetch_release_etag(timeout=_LOCAL_TIMEOUT),
+        lambda: armbian.fetch_release_etag(timeout=_LOCAL_TIMEOUT, attempts=_LOCAL_ATTEMPTS),
         "",
     )

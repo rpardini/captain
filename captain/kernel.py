@@ -14,10 +14,9 @@ import re
 import shutil
 import tarfile
 import urllib.error
-import urllib.request
 from pathlib import Path
 
-from captain import progress
+from captain import net
 from captain.config import Config
 from captain.util import ensure_dir, run, safe_extractall
 
@@ -29,14 +28,9 @@ _DOWNLOAD_TIMEOUT = 60  # seconds
 
 
 def _download_with_progress(url: str, filename: Path) -> None:
-    """Download *url* to *filename* with a Rich progress bar."""
-    req = urllib.request.Request(url)
-    with urllib.request.urlopen(req, timeout=_DOWNLOAD_TIMEOUT) as resp:
-        total = int(resp.headers.get("Content-Length", 0)) or None
-        with progress.transfer("    Downloading", total) as advance, open(filename, "wb") as out:
-            while buf := resp.read(1 << 20):
-                out.write(buf)
-                advance(len(buf))
+    """Download *url* to *filename* with retries and a Rich progress bar."""
+    with open(filename, "wb") as out:
+        net.download(url, out, description="    Downloading", timeout=_DOWNLOAD_TIMEOUT)
 
 
 def download_kernel(cfg: Config, dest_dir: Path) -> Path:

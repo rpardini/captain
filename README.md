@@ -314,6 +314,7 @@ Exit QEMU with `Ctrl-a x` (that's `Ctrl` + `a`, release, then press `x`).
 |  |- docker.py               # builder image + docker relaunch helpers
 |  |- iso.py                  # ISO assembly
 |  |- kernel.py               # kernel build logic
+|  |- net.py                  # downloads with retries
 |  |- qemu.py                 # qemu launcher
 |  `- tools.py                # pinned tool downloads
 |- custom/                    # user customizations (all flavors)
